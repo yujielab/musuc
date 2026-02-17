@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>MaxPlayer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080808;
+  --surface: #121212;
+  --surface2: #1e1e1e;
+  --surface3: #2a2a2a;
+  --accent: #e8a838;
+  --accent-dim: rgba(232,168,56,0.15);
+  --text: #f0ece4;
+  --text2: #8a8578;
+  --text3: #5a564e;
+  --danger: #e85454;
+  --radius: 16px;
+  --safe-top: env(safe-area-inset-top, 20px);
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { 
+  height:100%; overflow:hidden; 
+  font-family:'Outfit',sans-serif; 
+  background:var(--bg); color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--surface3); border-radius:4px; }
+
+/* ========== LOADING ========== */
+#loading {
+  position:fixed; inset:0; z-index:100;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--bg);
+  transition: opacity 0.5s, visibility 0.5s;
+}
+#loading.hidden { opacity:0; visibility:hidden; }
+#loading .spinner {
+  width:48px; height:48px; border:3px solid var(--surface3);
+  border-top-color:var(--accent); border-radius:50%;
+  animation: spin 0.8s linear infinite;
+}
+#loading p { margin-top:16px; color:var(--text2); font-size:14px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* ========== APP SHELL ========== */
+#app {
+  height:100%; display:flex; flex-direction:column;
+  padding-top:var(--safe-top);
+  padding-bottom:var(--safe-bottom);
+}
+
+/* ========== HEADER ========== */
+.header {
+  padding:12px 20px; display:flex; align-items:center; justify-content:space-between;
+  flex-shrink:0;
+}
+.header h1 {
+  font-size:22px; font-weight:700; letter-spacing:-0.5px;
+  background:linear-gradient(135deg,var(--accent),#f0d68a);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+.header-actions { display:flex; gap:8px; }
+.icon-btn {
+  width:40px; height:40px; border-radius:12px;
+  background:var(--surface); border:1px solid var(--surface3);
+  color:var(--text2); font-size:18px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:all 0.2s;
+}
+.icon-btn:active { transform:scale(0.92); background:var(--surface2); }
+.icon-btn.active { color:var(--accent); border-color:var(--accent); background:var(--accent-dim); }
+
+/* ========== SEARCH BAR ========== */
+.search-wrap {
+  padding:0 20px 12px; flex-shrink:0;
+}
+.search-box {
+  display:flex; align-items:center; gap:10px;
+  background:var(--surface); border:1px solid var(--surface2);
+  border-radius:12px; padding:0 14px; height:44px;
+  transition:border-color 0.2s;
+}
+.search-box:focus-within { border-color:var(--accent); }
+.search-box svg { flex-shrink:0; color:var(--text3); }
+.search-box input {
+  flex:1; background:none; border:none; outline:none;
+  color:var(--text); font-family:inherit; font-size:15px;
+}
+.search-box input::placeholder { color:var(--text3); }
+
+/* ========== LIBRARY ========== */
+#library-view {
+  flex:1; overflow-y:auto; overscroll-behavior-y:contain;
+  padding:0 20px 120px;
+}
+.section-label {
+  font-size:12px; font-weight:600; text-transform:uppercase;
+  letter-spacing:1.5px; color:var(--text3); margin:16px 0 10px;
+  font-family:'JetBrains Mono',monospace;
+}
+.track-list { display:flex; flex-direction:column; gap:4px; }
+.track-item {
+  display:flex; align-items:center; gap:14px;
+  padding:10px 12px; border-radius:14px; cursor:pointer;
+  transition:background 0.15s;
+  position:relative;
+}
+.track-item:active { background:var(--surface); }
+.track-item.playing { background:var(--accent-dim); }
+.track-item.playing .track-idx { color:var(--accent); }
+.track-idx {
+  font-family:'JetBrains Mono',monospace; font-size:12px;
+  color:var(--text3); width:22px; text-align:center; flex-shrink:0;
+}
+.track-thumb {
+  width:48px; height:48px; border-radius:10px; flex-shrink:0;
+  background:var(--surface2); object-fit:cover;
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden; position:relative;
+}
+.track-thumb img { width:100%; height:100%; object-fit:cover; }
+.track-thumb .placeholder { font-size:20px; }
+.track-info { flex:1; min-width:0; }
+.track-title {
+  font-size:15px; font-weight:500; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis;
+}
+.track-artist {
+  font-size:13px; color:var(--text2); margin-top:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.track-dur {
+  font-family:'JetBrains Mono',monospace; font-size:12px;
+  color:var(--text3); flex-shrink:0;
+}
+
+/* ========== MINI PLAYER ========== */
+#mini-player {
+  position:fixed; left:12px; right:12px;
+  bottom:calc(12px + var(--safe-bottom));
+  background:var(--surface); border:1px solid var(--surface2);
+  border-radius:18px; padding:10px 14px;
+  display:none; align-items:center; gap:12px;
+  backdrop-filter:blur(20px); z-index:50;
+  cursor:pointer; transition:transform 0.2s;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+#mini-player:active { transform:scale(0.98); }
+#mini-player.show { display:flex; }
+.mini-thumb {
+  width:42px; height:42px; border-radius:10px;
+  background:var(--surface2); flex-shrink:0; overflow:hidden;
+}
+.mini-thumb img { width:100%; height:100%; object-fit:cover; }
+.mini-info { flex:1; min-width:0; }
+.mini-title { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mini-artist { font-size:12px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mini-controls { display:flex; gap:4px; }
+.mini-btn {
+  width:38px; height:38px; border:none; border-radius:50%;
+  background:transparent; color:var(--text); font-size:20px;
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.mini-btn.play { background:var(--accent); color:var(--bg); }
+.mini-progress {
+  position:absolute; bottom:0; left:14px; right:14px; height:3px;
+  background:var(--surface3); border-radius:2px; overflow:hidden;
+}
+.mini-progress-bar { height:100%; background:var(--accent); border-radius:2px; transition:width 0.3s linear; }
+
+/* ========== FULL PLAYER ========== */
+#player-view {
+  position:fixed; inset:0; z-index:60;
+  background:var(--bg);
+  transform:translateY(100%);
+  transition:transform 0.4s cubic-bezier(0.2,0.9,0.3,1);
+  display:flex; flex-direction:column;
+  padding:var(--safe-top) 0 var(--safe-bottom);
+  overflow:hidden;
+}
+#player-view.open { transform:translateY(0); }
+
+.player-header {
+  padding:12px 20px; display:flex; align-items:center; justify-content:space-between;
+  flex-shrink:0;
+}
+.player-header .back-btn {
+  width:40px; height:40px; border:none; border-radius:12px;
+  background:var(--surface); color:var(--text2); font-size:20px;
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.player-header .source-label {
+  font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:2px; color:var(--text3);
+  font-family:'JetBrains Mono',monospace;
+}
+.player-header .lyrics-toggle {
+  width:40px; height:40px; border:none; border-radius:12px;
+  background:var(--surface); color:var(--text2); font-size:16px;
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  font-family:'JetBrains Mono',monospace; font-weight:600;
+}
+.player-header .lyrics-toggle.active { color:var(--accent); background:var(--accent-dim); }
+
+/* Cover Art */
+.cover-container {
+  flex:1; display:flex; align-items:center; justify-content:center;
+  padding:20px 40px; min-height:0;
+  transition:all 0.4s;
+}
+.cover-container.shrunk { flex:0; padding:12px 40px; }
+.cover-art {
+  width:100%; max-width:340px; aspect-ratio:1;
+  border-radius:20px; overflow:hidden;
+  background:var(--surface);
+  box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  transition:all 0.4s;
+  display:flex; align-items:center; justify-content:center;
+}
+.cover-container.shrunk .cover-art {
+  width:60px; max-width:60px; border-radius:12px;
+  box-shadow:none;
+}
+.cover-art img { width:100%; height:100%; object-fit:cover; }
+.cover-art .big-note { font-size:80px; opacity:0.3; }
+.cover-container.shrunk .big-note { font-size:28px; }
+
+/* Lyrics Panel */
+.lyrics-panel {
+  flex:0; overflow:hidden; transition:flex 0.4s;
+  padding:0 28px;
+}
+.lyrics-panel.show { flex:1; overflow-y:auto; }
+.lyrics-line {
+  font-size:20px; font-weight:500; line-height:1.8;
+  color:var(--text3); transition:all 0.3s;
+  padding:4px 0;
+}
+.lyrics-line.active { color:var(--text); font-size:22px; }
+.lyrics-line.past { color:var(--text3); opacity:0.5; }
+.lyrics-no { text-align:center; color:var(--text3); font-size:14px; padding:40px 0; }
+
+/* Song Info */
+.song-info {
+  padding:0 28px 8px; flex-shrink:0; text-align:center;
+}
+.song-info .title { font-size:20px; font-weight:600; letter-spacing:-0.3px; }
+.song-info .artist { font-size:14px; color:var(--text2); margin-top:4px; }
+
+/* Progress */
+.progress-wrap { padding:12px 28px 4px; flex-shrink:0; }
+.progress-bar-bg {
+  width:100%; height:6px; background:var(--surface2);
+  border-radius:3px; cursor:pointer; position:relative;
+}
+.progress-bar-fill {
+  height:100%; background:linear-gradient(90deg,var(--accent),#f0d68a);
+  border-radius:3px; transition:width 0.2s linear; position:relative;
+}
+.progress-bar-fill::after {
+  content:''; position:absolute; right:-6px; top:50%;
+  transform:translateY(-50%); width:14px; height:14px;
+  background:var(--text); border-radius:50%;
+  box-shadow:0 2px 8px rgba(0,0,0,0.3);
+  opacity:0; transition:opacity 0.2s;
+}
+.progress-bar-bg:active .progress-bar-fill::after { opacity:1; }
+.progress-times {
+  display:flex; justify-content:space-between; padding:6px 0;
+  font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text3);
+}
+
+/* Controls */
+.controls {
+  display:flex; align-items:center; justify-content:center;
+  gap:20px; padding:8px 28px 16px; flex-shrink:0;
+}
+.ctrl-btn {
+  border:none; border-radius:50%; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:all 0.15s;
+}
+.ctrl-btn:active { transform:scale(0.9); }
+.ctrl-small { width:44px; height:44px; background:transparent; color:var(--text2); font-size:22px; }
+.ctrl-medium { width:48px; height:48px; background:var(--surface); color:var(--text); font-size:24px; }
+.ctrl-play {
+  width:64px; height:64px; background:var(--accent); color:var(--bg);
+  font-size:28px; box-shadow:0 4px 20px rgba(232,168,56,0.3);
+}
+
+/* ========== TOAST ========== */
+.toast {
+  position:fixed; top:calc(20px + var(--safe-top));
+  left:50%; transform:translateX(-50%) translateY(-100px);
+  background:var(--surface2); border:1px solid var(--surface3);
+  border-radius:12px; padding:10px 18px;
+  font-size:13px; color:var(--text2); z-index:200;
+  transition:transform 0.3s cubic-bezier(0.2,0.9,0.3,1);
+  max-width:calc(100vw - 40px); text-align:center;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+.toast.error { border-color:var(--danger); color:var(--danger); }
+
+/* ========== CONFIG MODAL ========== */
+.modal-overlay {
+  position:fixed; inset:0; z-index:80;
+  background:rgba(0,0,0,0.7); backdrop-filter:blur(8px);
+  display:none; align-items:flex-end; justify-content:center;
+}
+.modal-overlay.show { display:flex; }
+.modal-sheet {
+  background:var(--surface); border-radius:20px 20px 0 0;
+  width:100%; max-width:480px; max-height:85vh;
+  padding:20px 24px calc(20px + var(--safe-bottom));
+  overflow-y:auto;
+  animation:slideUp 0.3s ease;
+}
+@keyframes slideUp { from { transform:translateY(100%); } to { transform:translateY(0); } }
+.modal-handle {
+  width:36px; height:4px; background:var(--surface3);
+  border-radius:2px; margin:0 auto 16px;
+}
+.modal-title { font-size:18px; font-weight:600; margin-bottom:16px; }
+.form-group { margin-bottom:14px; }
+.form-label {
+  font-size:12px; font-weight:600; text-transform:uppercase;
+  letter-spacing:1px; color:var(--text3); margin-bottom:6px;
+  font-family:'JetBrains Mono',monospace;
+}
+.form-input {
+  width:100%; background:var(--bg); border:1px solid var(--surface3);
+  border-radius:10px; padding:10px 14px; color:var(--text);
+  font-family:'JetBrains Mono',monospace; font-size:13px;
+  outline:none; transition:border-color 0.2s;
+}
+.form-input:focus { border-color:var(--accent); }
+.form-hint { font-size:11px; color:var(--text3); margin-top:4px; }
+.btn-primary {
+  width:100%; padding:14px; border:none; border-radius:12px;
+  background:var(--accent); color:var(--bg); font-family:inherit;
+  font-size:15px; font-weight:600; cursor:pointer; margin-top:8px;
+  transition:opacity 0.2s;
+}
+.btn-primary:active { opacity:0.8; }
+.btn-secondary {
+  width:100%; padding:12px; border:1px solid var(--surface3);
+  border-radius:12px; background:transparent; color:var(--text2);
+  font-family:inherit; font-size:14px; cursor:pointer; margin-top:8px;
+}
+
+/* ========== EMPTY STATE ========== */
+.empty-state {
+  display:flex; flex-direction:column; align-items:center;
+  justify-content:center; padding:60px 20px; text-align:center;
+}
+.empty-state .icon { font-size:48px; margin-bottom:16px; opacity:0.5; }
+.empty-state .msg { color:var(--text2); font-size:15px; line-height:1.6; }
+.empty-state .btn-primary { width:auto; padding:12px 28px; margin-top:20px; }
+
+/* shuffle/repeat state */
+.ctrl-btn.active-mode { color:var(--accent); }
+
+/* Animations */
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+.fade-in { animation:fadeIn 0.4s ease; }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="spinner"></div>
+  <p>正在连接音乐库...</p>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- App -->
+<div id="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>MaxPlayer</h1>
+    <div class="header-actions">
+      <button class="icon-btn" id="btn-refresh" title="刷新">↻</button>
+      <button class="icon-btn" id="btn-config" title="设置">⚙</button>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="search-input" placeholder="搜索歌曲、艺术家...">
+    </div>
+  </div>
+
+  <!-- Library -->
+  <div id="library-view">
+    <div class="section-label" id="track-count">音乐库</div>
+    <div class="track-list" id="track-list"></div>
+    <div class="empty-state" id="empty-state" style="display:none">
+      <div class="icon">🎵</div>
+      <div class="msg">未找到音乐文件<br>请检查 R2 存储桶连接</div>
+      <button class="btn-primary" onclick="showConfig()">配置连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mini Player -->
+<div id="mini-player" onclick="openPlayer()">
+  <div class="mini-thumb"><img id="mini-cover" src="" alt=""></div>
+  <div class="mini-info">
+    <div class="mini-title" id="mini-title">--</div>
+    <div class="mini-artist" id="mini-artist">--</div>
+  </div>
+  <div class="mini-controls">
+    <button class="mini-btn play" id="mini-play" onclick="event.stopPropagation();togglePlay()">▶</button>
+  </div>
+  <div class="mini-progress"><div class="mini-progress-bar" id="mini-progress-bar"></div></div>
+</div>
+
+<!-- Full Player -->
+<div id="player-view">
+  <div class="player-header">
+    <button class="back-btn" onclick="closePlayer()">↓</button>
+    <span class="source-label">PLAYING FROM R2</span>
+    <button class="lyrics-toggle" id="lyrics-toggle" onclick="toggleLyrics()">词</button>
+  </div>
+
+  <div class="cover-container" id="cover-container">
+    <div class="cover-art" id="cover-art">
+      <span class="big-note">♪</span>
+    </div>
+  </div>
+
+  <div class="lyrics-panel" id="lyrics-panel">
+    <div class="lyrics-no" id="lyrics-content">暂无歌词</div>
+  </div>
+
+  <div class="song-info">
+    <div class="title" id="player-title">--</div>
+    <div class="artist" id="player-artist">--</div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-bar-bg" id="progress-bg">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="progress-times">
+      <span id="time-current">0:00</span>
+      <span id="time-total">0:00</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn ctrl-small" id="btn-shuffle" onclick="toggleShuffle()">⇌</button>
+    <button class="ctrl-btn ctrl-medium" onclick="playPrev()">⏮</button>
+    <button class="ctrl-btn ctrl-play" id="btn-play" onclick="togglePlay()">▶</button>
+    <button class="ctrl-btn ctrl-medium" onclick="playNext()">⏭</button>
+    <button class="ctrl-btn ctrl-small" id="btn-repeat" onclick="toggleRepeat()">↺</button>
+  </div>
+</div>
+
+<!-- Config Modal -->
+<div class="modal-overlay" id="config-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">⚙ 连接设置</div>
+
+    <div class="form-group">
+      <div class="form-label">R2 S3 端点</div>
+      <input class="form-input" id="cfg-endpoint" value="">
+    </div>
+    <div class="form-group">
+      <div class="form-label">R2 存储桶名称</div>
+      <input class="form-input" id="cfg-bucket" value="">
+    </div>
+    <div class="form-group">
+      <div class="form-label">R2 访问密钥 ID</div>
+      <input class="form-input" id="cfg-access-key" value="">
+    </div>
+    <div class="form-group">
+      <div class="form-label">R2 机密访问密钥</div>
+      <input class="form-input" id="cfg-secret-key" type="password" value="">
+    </div>
+    <div class="form-group">
+      <div class="form-label">API Worker URL</div>
+      <input class="form-input" id="cfg-worker" placeholder="https://maxplayer-api.xxx.workers.dev" value="">
+      <div class="form-hint">用于获取封面和歌词的 Cloudflare Worker 地址</div>
+    </div>
+    <div class="form-hint" style="margin-bottom:12px">⚠ 凭据仅存储在本地浏览器中 (localStorage)</div>
+
+    <button class="btn-primary" onclick="saveConfig()">保存并重新加载</button>
+    <button class="btn-secondary" onclick="clearMetaAndReload()">🔄 清除元数据缓存并重新加载</button>
+    <button class="btn-secondary" onclick="closeConfig()">取消</button>
+  </div>
+</div>
+
+<!-- Audio Element -->
+<audio id="audio" preload="auto" crossorigin="anonymous"></audio>
+
+<script>
+// ========== CONFIG ==========
+const DEFAULT_CONFIG = {
+  r2Endpoint: 'https://fb676e050d113bd91875a99a259d503f.r2.cloudflarestorage.com',
+  r2Bucket: 'max',
+  r2AccessKey: '23299a4ac13a8029436e21352207d25f',
+  r2SecretKey: '00b7496c4e52b12bb80dfd371bb72ee24012208b87c6d5a93c91d3faaef6f320',
+  workerUrl: '', // e.g. https://maxplayer-api.xxx.workers.dev
+};
+
+let CONFIG = { ...DEFAULT_CONFIG };
+function loadConfig() {
+  try {
+    const saved = localStorage.getItem('maxplayer_config');
+    if (saved) CONFIG = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+  } catch(e) {}
+}
+function saveConfigToStorage() {
+  localStorage.setItem('maxplayer_config', JSON.stringify(CONFIG));
+}
+
+// ========== STATE ==========
+let tracks = [];
+let filteredTracks = [];
+let currentIndex = -1;
+let isPlaying = false;
+let shuffleMode = false;
+let repeatMode = 0; // 0=off, 1=all, 2=one
+let shuffleQueue = [];
+let lyricsData = [];
+let lyricsVisible = false;
+let coverCache = {};
+let metaCache = {};   // localStorage-backed: key => { title, artist, album, coverUrl }
+let enrichQueue = []; // background enrichment queue
+let enrichRunning = false;
+let playIntent = 0; // increments on each playTrack call to cancel stale attempts
+
+const audio = document.getElementById('audio');
+const AUDIO_EXTS = ['.mp3','.m4a','.aac','.ogg','.opus','.wav','.flac','.wma','.webm'];
+
+// ========== AWS SIGNATURE V4 ==========
+const encoder = new TextEncoder();
+
+async function hmacSHA256(key, data) {
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw', typeof key === 'string' ? encoder.encode(key) : key,
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(data)));
+}
+
+async function sha256(data) {
+  const hash = await crypto.subtle.digest('SHA-256', encoder.encode(data));
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function toAmzDate(d) {
+  return d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+}
+function toDateStamp(d) {
+  return toAmzDate(d).slice(0,8);
+}
+
+async function signV4(method, url, headers={}, body='', query={}) {
+  const u = new URL(url);
+  const now = new Date();
+  const amzDate = toAmzDate(now);
+  const dateStamp = toDateStamp(now);
+  const region = 'auto';
+  const service = 's3';
+
+  headers['host'] = u.host;
+  headers['x-amz-date'] = amzDate;
+  headers['x-amz-content-sha256'] = await sha256(body);
+
+  // Canonical query string
+  const qsParams = new URLSearchParams(query);
+  qsParams.sort();
+  const canonicalQS = qsParams.toString().replace(/\+/g,'%20');
+
+  // Canonical headers
+  const signedHeaderKeys = Object.keys(headers).sort();
+  const canonicalHeaders = signedHeaderKeys.map(k => `${k.toLowerCase()}:${headers[k].trim()}\n`).join('');
+  const signedHeaders = signedHeaderKeys.map(k => k.toLowerCase()).join(';');
+
+  const canonicalRequest = [
+    method, u.pathname, canonicalQS,
+    canonicalHeaders, signedHeaders, headers['x-amz-content-sha256']
+  ].join('\n');
+
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256', amzDate, credentialScope, await sha256(canonicalRequest)
+  ].join('\n');
+
+  // Signing key
+  let sigKey = await hmacSHA256(`AWS4${CONFIG.r2SecretKey}`, dateStamp);
+  sigKey = await hmacSHA256(sigKey, region);
+  sigKey = await hmacSHA256(sigKey, service);
+  sigKey = await hmacSHA256(sigKey, 'aws4_request');
+
+  const signature = Array.from(await hmacSHA256(sigKey, stringToSign))
+    .map(b => b.toString(16).padStart(2,'0')).join('');
+
+  headers['Authorization'] = `AWS4-HMAC-SHA256 Credential=${CONFIG.r2AccessKey}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  return headers;
+}
+
+// Generate presigned URL for audio playback
+async function presignUrl(key, expiresIn=3600) {
+  const now = new Date();
+  const amzDate = toAmzDate(now);
+  const dateStamp = toDateStamp(now);
+  const region = 'auto';
+  const service = 's3';
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+  const credential = `${CONFIG.r2AccessKey}/${credentialScope}`;
+
+  const url = `${CONFIG.r2Endpoint}/${CONFIG.r2Bucket}/${encodeURIComponent(key).replace(/%2F/g,'/')}`;
+  const u = new URL(url);
+
+  const params = {
+    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+    'X-Amz-Credential': credential,
+    'X-Amz-Date': amzDate,
+    'X-Amz-Expires': String(expiresIn),
+    'X-Amz-SignedHeaders': 'host',
+  };
+  const sp = new URLSearchParams(params);
+  sp.sort();
+  const canonicalQS = sp.toString().replace(/\+/g,'%20');
+
+  const canonicalRequest = [
+    'GET', u.pathname, canonicalQS,
+    `host:${u.host}\n`, 'host', 'UNSIGNED-PAYLOAD'
+  ].join('\n');
+
+  const stringToSign = [
+    'AWS4-HMAC-SHA256', amzDate, credentialScope, await sha256(canonicalRequest)
+  ].join('\n');
+
+  let sigKey = await hmacSHA256(`AWS4${CONFIG.r2SecretKey}`, dateStamp);
+  sigKey = await hmacSHA256(sigKey, region);
+  sigKey = await hmacSHA256(sigKey, service);
+  sigKey = await hmacSHA256(sigKey, 'aws4_request');
+
+  const signature = Array.from(await hmacSHA256(sigKey, stringToSign))
+    .map(b => b.toString(16).padStart(2,'0')).join('');
+
+  return `${url}?${canonicalQS}&X-Amz-Signature=${signature}`;
+}
+
+// ========== R2 CLIENT ==========
+async function listR2Objects(prefix='', contToken=null) {
+  const url = `${CONFIG.r2Endpoint}/${CONFIG.r2Bucket}`;
+  const query = { 'list-type': '2', 'max-keys': '1000' };
+  if (prefix) query['prefix'] = prefix;
+  if (contToken) query['continuation-token'] = contToken;
+
+  const qs = new URLSearchParams(query);
+  qs.sort();
+  const fullUrl = `${url}?${qs.toString()}`;
+
+  const headers = {};
+  const signedHeaders = await signV4('GET', fullUrl, headers, '', query);
+
+  const resp = await fetch(fullUrl, { method: 'GET', headers: signedHeaders });
+  if (!resp.ok) throw new Error(`R2 列表失败: ${resp.status}`);
+
+  const xml = await resp.text();
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'text/xml');
+
+  const objects = [];
+  doc.querySelectorAll('Contents').forEach(c => {
+    const key = c.querySelector('Key')?.textContent || '';
+    const size = parseInt(c.querySelector('Size')?.textContent || '0');
+    if (key && size > 0) objects.push({ key, size });
+  });
+
+  const isTruncated = doc.querySelector('IsTruncated')?.textContent === 'true';
+  const nextToken = doc.querySelector('NextContinuationToken')?.textContent;
+
+  return { objects, isTruncated, nextToken };
+}
+
+async function loadAllObjects() {
+  let all = [];
+  let contToken = null;
+  do {
+    const result = await listR2Objects('', contToken);
+    all = all.concat(result.objects);
+    contToken = result.isTruncated ? result.nextToken : null;
+  } while(contToken);
+  return all;
+}
+
+// ========== PARSE TRACK INFO FROM FILENAME ==========
+function parseTrackFromKey(key) {
+  const ext = key.substring(key.lastIndexOf('.')).toLowerCase();
+  if (!AUDIO_EXTS.includes(ext)) return null;
+
+  // Decode URI components in key
+  let decodedKey = key;
+  try { decodedKey = decodeURIComponent(key); } catch(e) { }
+
+  const filename = decodedKey.split('/').pop().replace(/\.[^.]+$/, '');
+  let title = filename;
+  let artist = '未知艺术家';
+
+  // Try common patterns:
+  // "Artist - Title"
+  // "01. Artist - Title"
+  // "01 Title"
+  const dashMatch = filename.match(/^(?:\d+[\.\s\-]*)?(.+?)\s*[-–—]\s*(.+)$/);
+  if (dashMatch) {
+    artist = dashMatch[1].trim();
+    title = dashMatch[2].trim();
+  } else {
+    title = filename.replace(/^\d+[\.\s\-]+/, '').trim();
+  }
+
+  // Clean up
+  title = title.replace(/\s+/g, ' ').trim();
+  artist = artist.replace(/\s+/g, ' ').trim();
+
+  // Try to get artist from folder structure: /Artist/Album/Track.mp3 or /Artist/Track.mp3
+  const parts = decodedKey.split('/');
+  if (parts.length >= 3 && artist === '未知艺术家') {
+    artist = parts[parts.length - 3] || parts[parts.length - 2];
+  } else if (parts.length >= 2 && artist === '未知艺术家') {
+    artist = parts[parts.length - 2];
+  }
+
+  return { key, title, artist, album: '', ext, coverUrl: null, enriched: false };
+}
+
+// ========== METADATA CACHE (localStorage) ==========
+function loadMetaCache() {
+  try {
+    const raw = localStorage.getItem('maxplayer_meta');
+    if (raw) metaCache = JSON.parse(raw);
+  } catch(e) { metaCache = {}; }
+}
+function saveMetaCache() {
+  try {
+    // Only keep last 2000 entries
+    const keys = Object.keys(metaCache);
+    if (keys.length > 2000) {
+      const toDelete = keys.slice(0, keys.length - 2000);
+      toDelete.forEach(k => delete metaCache[k]);
+    }
+    localStorage.setItem('maxplayer_meta', JSON.stringify(metaCache));
+  } catch(e) {}
+}
+function metaCacheKey(track) {
+  return `${track.artist}||${track.title}`.toLowerCase();
+}
+
+// Apply cached metadata to track object
+function applyCachedMeta(track) {
+  const ck = metaCacheKey(track);
+  const cached = metaCache[ck];
+  if (cached) {
+    if (cached.spotifyTitle) track.title = cached.spotifyTitle;
+    if (cached.spotifyArtist) track.artist = cached.spotifyArtist;
+    if (cached.album) track.album = cached.album;
+    if (cached.coverUrl) track.coverUrl = cached.coverUrl;
+    track.enriched = true;
+    return true;
+  }
+  return false;
+}
+
+// ========== SPOTIFY ENRICHMENT (via Worker) ==========
+function cleanForSearch(str) {
+  return str
+    .replace(/\s*[\(\[（【《].*?[\)\]）】》]\s*/g, '')
+    .replace(/\s*[-–—]\s*(feat|ft|remix|ver|version)\.?\s*.*/i, '')
+    .replace(/[:：；;!！?？#＃]/g, ' ')
+    .replace(/\d{1,3}\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function enrichTrackFromSpotify(track) {
+  if (!CONFIG.workerUrl || track.enriched) return;
+  const ck = metaCacheKey(track);
+  if (metaCache[ck]) { applyCachedMeta(track); return; }
+
+  const cleanTitle = cleanForSearch(track.title);
+  const cleanArtist = cleanForSearch(track.artist);
+  if (!cleanTitle) { track.enriched = true; return; }
+
+  // Original title/artist for cache key (before Spotify overwrites them)
+  const origTitle = track.title;
+  const origArtist = track.artist;
+
+  let result = null;
+
+  // Strategy 1: track + artist
+  result = await spotifySearch(cleanTitle, cleanArtist);
+
+  // Strategy 2: title only
+  if (!result && cleanArtist && cleanArtist !== '未知艺术家') {
+    result = await spotifySearch(cleanTitle, '');
+  }
+
+  // Strategy 3: just the raw filename
+  if (!result && cleanTitle !== track.title) {
+    result = await spotifySearch(track.title, '');
+  }
+
+  if (result) {
+    track.title = result.name || track.title;
+    track.artist = result.artist || track.artist;
+    track.album = result.album || '';
+    track.coverUrl = result.cover_large || result.cover_medium || null;
+    track.enriched = true;
+
+    // Save to cache
+    metaCache[ck] = {
+      spotifyTitle: track.title,
+      spotifyArtist: track.artist,
+      album: track.album,
+      coverUrl: track.coverUrl,
+    };
+  } else {
+    track.enriched = true;
+    // Cache the miss too so we don't retry
+    metaCache[ck] = { miss: true };
+  }
+}
+
+async function spotifySearch(title, artist) {
+  try {
+    let q = title;
+    if (artist && artist !== '未知艺术家') {
+      q = `track:${title} artist:${artist}`;
+    }
+    const resp = await fetch(`${CONFIG.workerUrl}/spotify/search?q=${encodeURIComponent(q)}`);
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return data.results?.[0] || null;
+  } catch(e) {
+    console.warn('Spotify search failed:', e.message);
+    return null;
+  }
+}
+
+// Keep old function name for compatibility in playTrack
+async function searchSpotifyCover(title, artist) {
+  const tmpTrack = { title, artist, album:'', coverUrl:null, enriched:false };
+  await enrichTrackFromSpotify(tmpTrack);
+  return tmpTrack.coverUrl;
+}
+
+// ========== BACKGROUND ENRICHMENT QUEUE ==========
+let enrichSaveCounter = 0;
+
+async function startBackgroundEnrichment(trackList) {
+  if (!CONFIG.workerUrl || enrichRunning) return;
+  enrichRunning = true;
+
+  // Filter tracks that need enrichment
+  const pending = trackList.filter(t => !t.enriched);
+  const total = pending.length;
+  if (total === 0) { enrichRunning = false; return; }
+
+  showToast(`正在获取元数据 (0/${total})...`);
+
+  const BATCH = 3;  // concurrent requests
+  const DELAY = 300; // ms between batches (Spotify rate limit friendly)
+
+  for (let i = 0; i < pending.length; i += BATCH) {
+    const batch = pending.slice(i, i + BATCH);
+
+    await Promise.all(batch.map(async (track) => {
+      await enrichTrackFromSpotify(track);
+    }));
+
+    // Update UI for tracks that got covers
+    batch.forEach(track => {
+      const idx = trackList.indexOf(track);
+      if (idx >= 0) updateTrackThumb(idx, track);
+    });
+
+    // Periodic cache save & progress toast
+    enrichSaveCounter += batch.length;
+    if (enrichSaveCounter >= 10) {
+      saveMetaCache();
+      enrichSaveCounter = 0;
+    }
+
+    const done = Math.min(i + BATCH, total);
+    if (done < total && done % 15 === 0) {
+      showToast(`正在获取元数据 (${done}/${total})...`);
+    }
+
+    // Rate limit pause
+    if (i + BATCH < pending.length) {
+      await new Promise(r => setTimeout(r, DELAY));
+    }
+  }
+
+  saveMetaCache();
+  enrichRunning = false;
+
+  // Re-render with full metadata
+  renderTrackList(filteredTracks);
+  showToast(`元数据加载完成 ✓`);
+}
+
+function updateTrackThumb(idx, track) {
+  const thumb = $(`thumb-${idx}`);
+  if (thumb && track.coverUrl) {
+    thumb.innerHTML = `<img src="${track.coverUrl}" alt="">`;
+  }
+  // Also update title/artist text
+  const item = thumb?.closest('.track-item');
+  if (item) {
+    const titleEl = item.querySelector('.track-title');
+    const artistEl = item.querySelector('.track-artist');
+    if (titleEl) titleEl.textContent = track.title;
+    if (artistEl) artistEl.textContent = track.album ? `${track.artist} · ${track.album}` : track.artist;
+  }
+}
+
+// ========== LYRICS (via Worker, fallback direct) ==========
+async function fetchLyrics(title, artist, duration) {
+  // Try Worker first
+  if (CONFIG.workerUrl) {
+    try {
+      const cleanTitle = cleanForSearch(title);
+      const cleanArtist = cleanForSearch(artist);
+      const params = new URLSearchParams({ title: cleanTitle || title });
+      if (cleanArtist && cleanArtist !== '未知艺术家') params.set('artist', cleanArtist);
+      if (duration) params.set('duration', Math.round(duration));
+
+      const resp = await fetch(`${CONFIG.workerUrl}/lyrics?${params}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.syncedLyrics) return parseLRC(data.syncedLyrics);
+        if (data.plainLyrics) return data.plainLyrics.split('\n').map(l => ({ time:0, text:l.trim(), plain:true })).filter(l => l.text);
+      }
+    } catch(e) {
+      console.warn('Worker lyrics failed, trying direct:', e.message);
+    }
+  }
+
+  // Fallback: direct LRCLIB call
+  return await fetchLyricsDirect(title, artist, duration);
+}
+
+async function fetchLyricsDirect(title, artist, duration) {
+  // Try exact match
+  let result = await lrclibGet(title, artist, duration);
+  if (result) return result;
+
+  // Try search
+  result = await lrclibSearch(title, artist);
+  if (result) return result;
+
+  // Try cleaned title
+  const clean = title
+    .replace(/\s*[\(\[（【].*?[\)\]）】]\s*/g, '')
+    .replace(/\s*[-–—]\s*(feat|ft|remix|ver|version|edit|mix|live|acoustic|instrumental)\.?\s*.*/i, '')
+    .trim();
+  if (clean !== title && clean.length > 1) {
+    result = await lrclibGet(clean, artist, duration);
+    if (!result) result = await lrclibSearch(clean, artist);
+  }
+  return result || [];
+}
+
+async function lrclibGet(title, artist, duration) {
+  try {
+    const params = new URLSearchParams({ track_name: title });
+    if (artist && artist !== '未知艺术家') params.set('artist_name', artist);
+    if (duration) params.set('duration', Math.round(duration));
+
+    const resp = await fetch(`https://lrclib.net/api/get?${params}`);
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (data.syncedLyrics) return parseLRC(data.syncedLyrics);
+    if (data.plainLyrics) return data.plainLyrics.split('\n').map(l => ({ time:0, text:l.trim(), plain:true })).filter(l => l.text);
+  } catch(e) {}
+  return null;
+}
+
+async function lrclibSearch(title, artist) {
+  try {
+    let q = title;
+    if (artist && artist !== '未知艺术家') q = `${artist} ${title}`;
+    const resp = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+    if (!resp.ok) return null;
+    const results = await resp.json();
+    if (results.length > 0) {
+      const best = results[0];
+      if (best.syncedLyrics) return parseLRC(best.syncedLyrics);
+      if (best.plainLyrics) return best.plainLyrics.split('\n').map(l => ({ time:0, text:l.trim(), plain:true })).filter(l => l.text);
+    }
+  } catch(e) {}
+  return null;
+}
+
+function parseLRC(lrc) {
+  const lines = [];
+  lrc.split('\n').forEach(line => {
+    const m = line.match(/^\[(\d+):(\d+)[\.:](\d+)\](.*)$/);
+    if (m) {
+      const time = parseInt(m[1])*60 + parseInt(m[2]) + parseInt(m[3]) / (m[3].length === 2 ? 100 : 1000);
+      const text = m[4].trim();
+      if (text) lines.push({ time, text });
+    }
+  });
+  return lines;
+}
+
+// ========== UI HELPERS ==========
+function $(id) { return document.getElementById(id); }
+function formatTime(s) {
+  if (!s || isNaN(s)) return '0:00';
+  const m = Math.floor(s/60);
+  const sec = Math.floor(s%60);
+  return `${m}:${sec.toString().padStart(2,'0')}`;
+}
+
+function showToast(msg, isError=false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError?' error':'');
+  setTimeout(() => t.className = 'toast', 2500);
+}
+
+function showConfig() {
+  $('cfg-endpoint').value = CONFIG.r2Endpoint;
+  $('cfg-bucket').value = CONFIG.r2Bucket;
+  $('cfg-access-key').value = CONFIG.r2AccessKey;
+  $('cfg-secret-key').value = CONFIG.r2SecretKey;
+  $('cfg-worker').value = CONFIG.workerUrl;
+  $('config-modal').classList.add('show');
+}
+function closeConfig() { $('config-modal').classList.remove('show'); }
+function clearMetaAndReload() {
+  localStorage.removeItem('maxplayer_meta');
+  closeConfig();
+  location.reload();
+}
+function saveConfig() {
+  CONFIG.r2Endpoint = $('cfg-endpoint').value.trim().replace(/\/$/,'');
+  CONFIG.r2Bucket = $('cfg-bucket').value.trim();
+  CONFIG.r2AccessKey = $('cfg-access-key').value.trim();
+  CONFIG.r2SecretKey = $('cfg-secret-key').value.trim();
+  CONFIG.workerUrl = $('cfg-worker').value.trim().replace(/\/$/,'');
+  saveConfigToStorage();
+  closeConfig();
+  location.reload();
+}
+
+// ========== RENDER LIBRARY ==========
+function renderTrackList(list) {
+  const container = $('track-list');
+  const empty = $('empty-state');
+
+  if (list.length === 0) {
+    container.innerHTML = '';
+    empty.style.display = 'flex';
+    $('track-count').textContent = '音乐库';
+    return;
+  }
+
+  empty.style.display = 'none';
+  $('track-count').textContent = `${list.length} 首歌曲`;
+
+  container.innerHTML = list.map((t, i) => `
+    <div class="track-item ${currentIndex===i?'playing':''}" onclick="playTrack(${i})" data-idx="${i}">
+      <span class="track-idx">${currentIndex===i?'♪':(i+1)}</span>
+      <div class="track-thumb" id="thumb-${i}">
+        ${t.coverUrl ? `<img src="${t.coverUrl}" alt="">` : '<span class="placeholder">♪</span>'}
+      </div>
+      <div class="track-info">
+        <div class="track-title">${escHtml(t.title)}</div>
+        <div class="track-artist">${escHtml(t.album ? t.artist + ' · ' + t.album : t.artist)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ========== PLAYER ==========
+async function playTrack(index) {
+  if (index < 0 || index >= filteredTracks.length) return;
+
+  const thisIntent = ++playIntent;
+  currentIndex = index;
+  const track = filteredTracks[index];
+
+  // Update UI immediately
+  $('player-title').textContent = track.title;
+  $('player-artist').textContent = track.album ? `${track.artist} · ${track.album}` : track.artist;
+  $('mini-title').textContent = track.title;
+  $('mini-artist').textContent = track.album ? `${track.artist} · ${track.album}` : track.artist;
+  $('mini-player').classList.add('show');
+
+  // Cover
+  const coverEl = $('cover-art');
+  const miniCoverEl = $('mini-cover');
+  if (track.coverUrl) {
+    coverEl.innerHTML = `<img src="${track.coverUrl}" alt="">`;
+    miniCoverEl.src = track.coverUrl;
+  } else {
+    coverEl.innerHTML = '<span class="big-note">♪</span>';
+    miniCoverEl.src = '';
+    // Try enrich on-the-fly if background hasn't reached this track yet
+    enrichTrackFromSpotify(track).then(() => {
+      if (currentIndex === index && track.coverUrl) {
+        coverEl.innerHTML = `<img src="${track.coverUrl}" alt="">`;
+        miniCoverEl.src = track.coverUrl;
+        $('player-title').textContent = track.title;
+        $('player-artist').textContent = track.album ? `${track.artist} · ${track.album}` : track.artist;
+        $('mini-title').textContent = track.title;
+        $('mini-artist').textContent = track.album ? `${track.artist} · ${track.album}` : track.artist;
+        const thumb = $(`thumb-${index}`);
+        if (thumb) thumb.innerHTML = `<img src="${track.coverUrl}" alt="">`;
+        saveMetaCache();
+      }
+    });
+  }
+
+  // Stop current playback cleanly before loading new source
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load(); // reset the element
+
+  try {
+    showToast('正在加载...');
+    const presigned = await presignUrl(track.key);
+
+    // Check if user already clicked another track while we were loading
+    if (playIntent !== thisIntent) return;
+
+    audio.src = presigned;
+
+    // Wait for audio to be ready
+    await new Promise((resolve, reject) => {
+      const onCanPlay = () => { cleanup(); resolve(); };
+      const onError = (e) => { cleanup(); reject(new Error('音频加载失败')); };
+      const onAbort = () => { cleanup(); reject(new Error('已取消')); };
+      function cleanup() {
+        audio.removeEventListener('canplay', onCanPlay);
+        audio.removeEventListener('error', onError);
+        audio.removeEventListener('abort', onAbort);
+      }
+      audio.addEventListener('canplay', onCanPlay, { once: true });
+      audio.addEventListener('error', onError, { once: true });
+      audio.addEventListener('abort', onAbort, { once: true });
+      audio.load();
+    });
+
+    // Check again after loading
+    if (playIntent !== thisIntent) return;
+
+    await audio.play();
+    isPlaying = true;
+    updatePlayButtons();
+    renderTrackList(filteredTracks);
+    showToast(`正在播放: ${track.title}`);
+  } catch(e) {
+    if (playIntent !== thisIntent) return; // stale, ignore
+    if (e.message === '已取消') return;
+    showToast('播放失败: ' + e.message, true);
+    console.error('Play error:', e);
+  }
+
+  // Fetch lyrics after audio metadata is available (so we have duration)
+  lyricsData = [];
+  $('lyrics-content').innerHTML = '<div class="lyrics-no">正在获取歌词...</div>';
+
+  const loadLyrics = async () => {
+    const dur = audio.duration && isFinite(audio.duration) ? audio.duration : null;
+    const lyrics = await fetchLyrics(track.title, track.artist, dur);
+    if (currentIndex === index) {
+      lyricsData = lyrics;
+      renderLyrics();
+    }
+  };
+
+  if (audio.duration && isFinite(audio.duration)) {
+    loadLyrics();
+  } else {
+    audio.addEventListener('loadedmetadata', loadLyrics, { once: true });
+    // Also try without duration after a timeout in case metadata is slow
+    setTimeout(() => {
+      if (lyricsData.length === 0 && currentIndex === index) loadLyrics();
+    }, 3000);
+  }
+}
+
+function togglePlay() {
+  if (!audio.src) return;
+  if (isPlaying) {
+    audio.pause();
+    isPlaying = false;
+    updatePlayButtons();
+  } else {
+    audio.play().then(() => {
+      isPlaying = true;
+      updatePlayButtons();
+    }).catch(e => {
+      console.warn('Play toggle failed:', e.message);
+    });
+  }
+}
+
+function playNext() {
+  if (filteredTracks.length === 0) return;
+  if (shuffleMode) {
+    if (shuffleQueue.length === 0) {
+      shuffleQueue = [...Array(filteredTracks.length).keys()].filter(i => i !== currentIndex);
+      shuffleQueue.sort(() => Math.random() - 0.5);
+    }
+    const next = shuffleQueue.pop();
+    playTrack(next);
+  } else {
+    const next = (currentIndex + 1) % filteredTracks.length;
+    playTrack(next);
+  }
+}
+
+function playPrev() {
+  if (filteredTracks.length === 0) return;
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+    return;
+  }
+  const prev = (currentIndex - 1 + filteredTracks.length) % filteredTracks.length;
+  playTrack(prev);
+}
+
+function toggleShuffle() {
+  shuffleMode = !shuffleMode;
+  shuffleQueue = [];
+  $('btn-shuffle').classList.toggle('active-mode', shuffleMode);
+  showToast(shuffleMode ? '随机播放: 开' : '随机播放: 关');
+}
+
+function toggleRepeat() {
+  repeatMode = (repeatMode + 1) % 3;
+  const btn = $('btn-repeat');
+  btn.classList.toggle('active-mode', repeatMode > 0);
+  btn.textContent = repeatMode === 2 ? '↺₁' : '↺';
+  const labels = ['关闭循环','列表循环','单曲循环'];
+  showToast(labels[repeatMode]);
+}
+
+function updatePlayButtons() {
+  $('btn-play').textContent = isPlaying ? '⏸' : '▶';
+  $('mini-play').textContent = isPlaying ? '⏸' : '▶';
+}
+
+function openPlayer() { $('player-view').classList.add('open'); }
+function closePlayer() { $('player-view').classList.remove('open'); }
+
+// ========== LYRICS ==========
+function toggleLyrics() {
+  lyricsVisible = !lyricsVisible;
+  $('lyrics-toggle').classList.toggle('active', lyricsVisible);
+  $('lyrics-panel').classList.toggle('show', lyricsVisible);
+  $('cover-container').classList.toggle('shrunk', lyricsVisible);
+}
+
+function renderLyrics() {
+  const container = $('lyrics-content');
+  if (lyricsData.length === 0) {
+    container.innerHTML = '<div class="lyrics-no">暂无歌词</div>';
+    return;
+  }
+  container.innerHTML = lyricsData.map((l, i) =>
+    `<div class="lyrics-line" data-idx="${i}">${escHtml(l.text)}</div>`
+  ).join('');
+}
+
+function updateLyricsHighlight(time) {
+  if (!lyricsVisible || lyricsData.length === 0 || lyricsData[0]?.plain) return;
+
+  let activeIdx = -1;
+  for (let i = lyricsData.length - 1; i >= 0; i--) {
+    if (time >= lyricsData[i].time) { activeIdx = i; break; }
+  }
+
+  const lines = $('lyrics-content').querySelectorAll('.lyrics-line');
+  lines.forEach((el, i) => {
+    el.classList.toggle('active', i === activeIdx);
+    el.classList.toggle('past', i < activeIdx);
+  });
+
+  // Auto scroll
+  if (activeIdx >= 0 && lines[activeIdx]) {
+    const panel = $('lyrics-panel');
+    const line = lines[activeIdx];
+    const offset = line.offsetTop - panel.clientHeight / 3;
+    panel.scrollTo({ top: offset, behavior: 'smooth' });
+  }
+}
+
+// ========== PROGRESS & EVENTS ==========
+audio.addEventListener('timeupdate', () => {
+  const { currentTime, duration } = audio;
+  if (!duration) return;
+
+  const pct = (currentTime / duration) * 100;
+  $('progress-fill').style.width = pct + '%';
+  $('mini-progress-bar').style.width = pct + '%';
+  $('time-current').textContent = formatTime(currentTime);
+  $('time-total').textContent = formatTime(duration);
+
+  updateLyricsHighlight(currentTime);
+});
+
+audio.addEventListener('ended', () => {
+  if (repeatMode === 2) {
+    audio.currentTime = 0;
+    audio.play().catch(e => console.warn('Repeat play failed:', e.message));
+  } else if (repeatMode === 1 || currentIndex < filteredTracks.length - 1) {
+    playNext();
+  } else {
+    isPlaying = false;
+    updatePlayButtons();
+  }
+});
+
+audio.addEventListener('play', () => { isPlaying = true; updatePlayButtons(); });
+audio.addEventListener('pause', () => { isPlaying = false; updatePlayButtons(); });
+audio.addEventListener('error', (e) => {
+  showToast('音频加载失败，请检查 R2 连接', true);
+});
+
+// Progress bar seek
+$('progress-bg').addEventListener('click', (e) => {
+  if (!audio.duration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  audio.currentTime = pct * audio.duration;
+});
+
+// Touch seek
+let seeking = false;
+$('progress-bg').addEventListener('touchstart', (e) => { seeking = true; }, {passive:true});
+$('progress-bg').addEventListener('touchmove', (e) => {
+  if (!seeking || !audio.duration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const touch = e.touches[0];
+  const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
+  audio.currentTime = pct * audio.duration;
+}, {passive:true});
+document.addEventListener('touchend', () => { seeking = false; });
+
+// Search
+$('search-input').addEventListener('input', (e) => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) {
+    filteredTracks = [...tracks];
+  } else {
+    filteredTracks = tracks.filter(t =>
+      t.title.toLowerCase().includes(q) ||
+      t.artist.toLowerCase().includes(q) ||
+      t.album.toLowerCase().includes(q) ||
+      t.key.toLowerCase().includes(q)
+    );
+  }
+  renderTrackList(filteredTracks);
+});
+
+// Buttons
+$('btn-config').addEventListener('click', showConfig);
+$('btn-refresh').addEventListener('click', () => { location.reload(); });
+$('config-modal').addEventListener('click', (e) => {
+  if (e.target === $('config-modal')) closeConfig();
+});
+
+// Media Session API (lock screen controls)
+function updateMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const track = filteredTracks[currentIndex];
+  if (!track) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: track.title,
+    artist: track.artist,
+    album: track.album || '',
+    artwork: track.coverUrl ? [{ src: track.coverUrl, sizes: '512x512', type: 'image/jpeg' }] : [],
+  });
+  navigator.mediaSession.setActionHandler('play', togglePlay);
+  navigator.mediaSession.setActionHandler('pause', togglePlay);
+  navigator.mediaSession.setActionHandler('previoustrack', playPrev);
+  navigator.mediaSession.setActionHandler('nexttrack', playNext);
+}
+audio.addEventListener('play', updateMediaSession);
+
+// ========== INIT ==========
+async function init() {
+  loadConfig();
+  loadMetaCache();
+
+  try {
+    const objects = await loadAllObjects();
+    tracks = objects
+      .map(o => parseTrackFromKey(o.key))
+      .filter(t => t !== null)
+      .sort((a,b) => a.title.localeCompare(b.title, 'zh'));
+
+    // Apply cached Spotify metadata to all tracks
+    let cachedCount = 0;
+    tracks.forEach(t => {
+      if (applyCachedMeta(t)) cachedCount++;
+    });
+    if (cachedCount > 0) console.log(`Applied cached metadata to ${cachedCount}/${tracks.length} tracks`);
+
+    filteredTracks = [...tracks];
+    renderTrackList(filteredTracks);
+
+    // Start background enrichment for ALL tracks
+    if (CONFIG.workerUrl) {
+      try {
+        const hResp = await fetch(`${CONFIG.workerUrl}/health`);
+        if (hResp.ok) {
+          console.log('Worker connected ✓');
+          // Start enriching all tracks in background
+          startBackgroundEnrichment(filteredTracks);
+        }
+      } catch(e) {
+        showToast('Worker 连接失败，请检查设置', true);
+      }
+    } else if (tracks.length > 0) {
+      showToast('提示: 配置 API Worker 以启用封面和歌词', false);
+    }
+
+    if (tracks.length === 0) {
+      $('empty-state').style.display = 'flex';
+    }
+
+  } catch(e) {
+    console.error('Init error:', e);
+    $('empty-state').style.display = 'flex';
+    $('empty-state').querySelector('.msg').innerHTML =
+      `连接 R2 失败<br><small style="color:var(--text3)">${escHtml(e.message)}</small><br><br>
+       <small>如遇 CORS 错误，请在 R2 存储桶设置中添加 CORS 规则</small>`;
+  }
+
+  $('loading').classList.add('hidden');
+}
+
+init();
+</script>
+</body>
+</html>
